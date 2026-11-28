@@ -35,7 +35,7 @@ class AuthController extends Controller
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Login error: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
             return response()->json([
-                'message' => 'Login error: ' . $e->getMessage(),
+                'message' => 'Unable to sign in. Please try again later.',
             ], 500);
         }
     }
