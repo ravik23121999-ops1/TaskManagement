@@ -53,9 +53,11 @@ if [ "$USE_SQLITE" = "true" ]; then
     export DB_DATABASE=/var/www/html/database/database.sqlite
     unset DB_URL
     unset DATABASE_URL
+    mkdir -p /var/www/html/database
     touch /var/www/html/database/database.sqlite
-    chown www-data:www-data /var/www/html/database/database.sqlite
-    chmod 664 /var/www/html/database/database.sqlite
+    chown -R www-data:www-data /var/www/html/database
+    chmod -R 777 /var/www/html/database
+    chmod 666 /var/www/html/database/database.sqlite
     php artisan config:clear || true
     php artisan config:cache || true
 fi
@@ -67,6 +69,16 @@ php artisan migrate --force || echo "==> Migration completed or pending..."
 if [ "$RUN_SEEDER" = "true" ] || [ "$USE_SQLITE" = "true" ]; then
     echo "==> Running database seeders..."
     php artisan db:seed --force || true
+fi
+
+# Ensure storage, cache, and database permissions are 100% accessible to www-data after migrations
+echo "==> Setting directory ownership & permissions for www-data..."
+mkdir -p /var/www/html/database /var/www/html/storage /var/www/html/bootstrap/cache
+chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/database
+chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+chmod -R 777 /var/www/html/database
+if [ -f /var/www/html/database/database.sqlite ]; then
+    chmod 666 /var/www/html/database/database.sqlite
 fi
 
 echo "==> Starting Nginx & PHP-FPM via Supervisord..."

@@ -36,6 +36,7 @@ Route::get('/health/db', function () {
             $results['auth_attempt'] = \Illuminate\Support\Facades\Auth::attempt(['email' => 'ravi@company.com', 'password' => 'password']);
             $tokenObj = $user->createToken('test-token');
             $results['create_token'] = (bool)$tokenObj->plainTextToken;
+            $tokenObj->accessToken->delete();
         }
 
         \Illuminate\Support\Facades\Cache::put('diag_key', 'diag_val', 10);

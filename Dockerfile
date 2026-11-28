@@ -68,8 +68,10 @@ COPY backend/nginx.conf /etc/nginx/http.d/default.conf
 COPY backend/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
 # Secure file permissions
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public \
+RUN mkdir -p /var/www/html/database /var/www/html/storage /var/www/html/bootstrap/cache \
+    && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public /var/www/html/database \
     && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache \
+    && chmod -R 777 /var/www/html/database \
     && sed -i 's/\r$//' /var/www/html/entrypoint.sh \
     && chmod +x /var/www/html/entrypoint.sh
 
