@@ -20,20 +20,67 @@ use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\SystemSettingController;
 
 Route::get('/health/db', function () {
+    $results = [];
     try {
         \Illuminate\Support\Facades\DB::connection()->getPdo();
-        $userCount = \App\Models\User::count();
+        $results['db_connection'] = 'OK';
+        $results['driver'] = \Illuminate\Support\Facades\DB::connection()->getDriverName();
+        $results['database'] = \Illuminate\Support\Facades\DB::connection()->getDatabaseName();
+        $results['users_count'] = \App\Models\User::count();
+
+        $user = \App\Models\User::where('email', 'ravi@company.com')->first();
+        $results['ravi_user_found'] = (bool)$user;
+
+        if ($user) {
+            $results['hash_check'] = \Illuminate\Support\Facades\Hash::check('password', $user->password);
+            $results['auth_attempt'] = \Illuminate\Support\Facades\Auth::attempt(['email' => 'ravi@company.com', 'password' => 'password']);
+            $tokenObj = $user->createToken('test-token');
+            $results['create_token'] = (bool)$tokenObj->plainTextToken;
+        }
+
+        \Illuminate\Support\Facades\Cache::put('diag_key', 'diag_val', 10);
+        $results['cache_check'] = \Illuminate\Support\Facades\Cache::get('diag_key') === 'diag_val';
+
+        $results['app_key_set'] = !empty(config('app.key'));
+
         return response()->json([
-            'status' => 'connected',
-            'driver' => \Illuminate\Support\Facades\DB::connection()->getDriverName(),
-            'database' => \Illuminate\Support\Facades\DB::connection()->getDatabaseName(),
-            'users' => $userCount,
+            'status' => 'success',
+            'diagnostics' => $results,
         ]);
     } catch (\Throwable $e) {
         return response()->json([
             'status' => 'error',
             'message' => $e->getMessage(),
             'class' => get_class($e),
+            'line' => $e->getLine(),
+            'file' => $e->getFile(),
+            'trace' => array_slice(explode("\n", $e->getTraceAsString()), 0, 5),
+            'partial_results' => $results,
+        ], 500);
+    }
+});
+
+Route::post('/auth/test-login', function (\Illuminate\Http\Request $request) {
+    try {
+        $email = $request->input('email');
+        $password = $request->input('password');
+        if (!\Illuminate\Support\Facades\Auth::attempt(['email' => $email, 'password' => $password])) {
+            return response()->json(['message' => 'Invalid credentials'], 401);
+        }
+        $user = \Illuminate\Support\Facades\Auth::user();
+        $token = $user->createToken('api-token')->plainTextToken;
+        return response()->json([
+            'status' => 'success',
+            'token' => $token,
+            'user' => $user->email,
+        ]);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage(),
+            'class' => get_class($e),
+            'line' => $e->getLine(),
+            'file' => $e->getFile(),
         ], 500);
     }
 });
