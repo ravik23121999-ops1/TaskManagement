@@ -19,6 +19,25 @@ use App\Http\Controllers\Api\V1\WorkLogController;
 use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\SystemSettingController;
 
+Route::get('/health/db', function () {
+    try {
+        \Illuminate\Support\Facades\DB::connection()->getPdo();
+        $userCount = \App\Models\User::count();
+        return response()->json([
+            'status' => 'connected',
+            'driver' => \Illuminate\Support\Facades\DB::connection()->getDriverName(),
+            'database' => \Illuminate\Support\Facades\DB::connection()->getDatabaseName(),
+            'users' => $userCount,
+        ]);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage(),
+            'class' => get_class($e),
+        ], 500);
+    }
+});
+
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/auth/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 Route::get('/auth/me', [AuthController::class, 'me'])->middleware('auth:sanctum');

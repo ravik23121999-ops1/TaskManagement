@@ -16,17 +16,28 @@ class AuthController extends Controller
 {
     public function login(LoginRequest $request): JsonResponse
     {
-        $request->authenticate();
+        try {
+            $request->authenticate();
 
-        $user = Auth::user();
-        $token = $user->createToken('api-token')->plainTextToken;
+            $user = Auth::user();
+            $token = $user->createToken('api-token')->plainTextToken;
 
-        return response()->json([
-            'data' => [
-                'token' => $token,
-                'user' => new UserResource($user),
-            ],
-        ], 200);
+            return response()->json([
+                'data' => [
+                    'token' => $token,
+                    'user' => new UserResource($user),
+                ],
+            ], 200);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Login error: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            return response()->json([
+                'message' => 'Login error: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 
     public function logout(Request $request): JsonResponse

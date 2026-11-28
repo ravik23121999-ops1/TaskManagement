@@ -20,21 +20,51 @@ php artisan route:cache || true
 php artisan view:cache || true
 php artisan event:cache || true
 
-# Handle Database Configuration
+# Handle Database Configuration & Verification
+USE_SQLITE=false
+
 if [ "$DB_CONNECTION" = "sqlite" ] || [ -z "$DB_HOST" -a -z "$DATABASE_URL" -a -z "$DB_URL" -a "$DB_CONNECTION" != "mysql" -a "$DB_CONNECTION" != "pgsql" ]; then
-    echo "==> Ensuring SQLite database exists..."
+    USE_SQLITE=true
+else
+    echo "==> Verifying primary database connection ($DB_CONNECTION)..."
+    if php -r '
+        require __DIR__ . "/vendor/autoload.php";
+        $app = require_once __DIR__ . "/bootstrap/app.php";
+        $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        try {
+            Illuminate\Support\Facades\DB::connection()->getPdo();
+            echo "Database connection successful!\n";
+            exit(0);
+        } catch (\Throwable $e) {
+            echo "Database connection failed: " . $e->getMessage() . "\n";
+            exit(1);
+        }
+    '; then
+        echo "==> Primary database connected."
+    else
+        echo "==> WARNING: Primary database unreachable or expired! Falling back to resilient SQLite database..."
+        USE_SQLITE=true
+    fi
+fi
+
+if [ "$USE_SQLITE" = "true" ]; then
+    echo "==> Configuring resilient SQLite database..."
+    export DB_CONNECTION=sqlite
+    export DB_DATABASE=/var/www/html/database/database.sqlite
+    unset DB_URL
+    unset DATABASE_URL
     touch /var/www/html/database/database.sqlite
     chown www-data:www-data /var/www/html/database/database.sqlite
     chmod 664 /var/www/html/database/database.sqlite
-    echo "==> Running SQLite database migrations..."
-    php artisan migrate --force || echo "==> SQLite migration completed or pending, continuing..."
-elif [ -n "$DB_HOST" ] || [ -n "$DATABASE_URL" ] || [ -n "$DB_URL" ] || [ "$DB_CONNECTION" = "pgsql" ] || [ "$DB_CONNECTION" = "mysql" ]; then
-    echo "==> Running database migrations..."
-    php artisan migrate --force || echo "==> Migration skipped or pending, continuing..."
+    php artisan config:clear || true
+    php artisan config:cache || true
 fi
 
-# Seed if requested
-if [ "$RUN_SEEDER" = "true" ]; then
+echo "==> Running database migrations..."
+php artisan migrate --force || echo "==> Migration completed or pending..."
+
+# Seed if requested or if fallback SQLite was initialized
+if [ "$RUN_SEEDER" = "true" ] || [ "$USE_SQLITE" = "true" ]; then
     echo "==> Running database seeders..."
     php artisan db:seed --force || true
 fi
